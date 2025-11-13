@@ -3,6 +3,6 @@ Werkzeug
 Pillow
 numpy==1.26.4
 opencv-python-headless==4.10.0.84
-paddlepaddle==2.5.2
-paddleocr==2.7.3
+paddlepaddle==3.2.0
+paddleocr==3.3.1
 gunicorn==23.0.0
