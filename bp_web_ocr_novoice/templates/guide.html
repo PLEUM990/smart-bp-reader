@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ความหมาย & เกณฑ์</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+
+</head>
+<body>
+<header>
+  <div class="title-group">
+    <img src="/static/logosstc.png" alt="logo">
+    <div class="header-text">
+      <h1>ระบบอ่านค่าความดันโลหิต (Smart BP Reader)</h1>
+      <p class="develop-by">พัฒนาโดย วิทยาลัยเทคนิคสมุทรสงคราม</p>
+
+    </div>
+  </div>
+
+  <nav class="nav-bar">
+    <a href="{{ url_for('index') }}">หน้าแรก</a>
+    <a href="{{ url_for('history') }}">ประวัติ/กราฟแนวโน้ม</a>
+    <a href="{{ url_for('guide') }}">เกณฑ์/คำอธิบาย</a>
+    <a href="{{ url_for('register') }}">ลงทะเบียน</a>
+  </nav>
+</header>
+
+<section class="container">
+  <div class="card">
+    <h2>คำอธิบายค่า</h2>
+    <div class="grid g3">
+      <div class="note">
+        <div class="pill">SYS</div>
+        <h3 style="margin:6px 0 4px">ความดันโลหิตตัวบน (Systolic)</h3>
+        <div>ค่าที่บ่งชี้แรงดันขณะหัวใจบีบตัวส่งเลือดไปทั่วร่างกาย</div>
+      </div>
+      <div class="note">
+        <div class="pill">DIA</div>
+        <h3 style="margin:6px 0 4px">ความดันโลหิตตัวล่าง (Diastolic)</h3>
+        <div>ค่าที่บ่งชี้แรงดันขณะหัวใจคลายตัวระหว่างการเต้น</div>
+      </div>
+      <div class="note">
+        <div class="pill">PULSE</div>
+        <h3 style="margin:6px 0 4px">ชีพจร (ครั้ง/นาที)</h3>
+        <div>ความถี่การเต้นของหัวใจต่อหนึ่งนาที (ใช้อ้างอิงประกอบ)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>ตารางเกณฑ์การประเมินความเสี่ยง</h2>
+    <div class="small muted" style="margin:-6px 0 8px">เกณฑ์อ้างอิงตามมาตรฐาน MOPH / Thai Hypertension 2019–2023</div>
+    <div class="table-wrap">
+      <table class="table tbl-compact">
+        <thead>
+          <tr>
+            <th>ระดับ</th>
+            <th>ความดันตัวบน (SYS)</th>
+            <th>ความดันตัวล่าง (DIA)</th>
+            <th>การแปลผล</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="badge" data-level="low">ความดันต่ำ</span></td>
+            <td>&lt; 90</td>
+            <td>&lt; 60</td>
+            <td>อาจมีภาวะความดันต่ำ</td>
+          </tr>
+          <tr>
+            <td><span class="badge" data-level="good">ปกติ</span></td>
+            <td>&lt; 120</td>
+            <td>&lt; 80</td>
+            <td>สุขภาพหัวใจและหลอดเลือดปกติ</td>
+          </tr>
+          <tr>
+            <td><span class="badge" data-level="adjust">ค่อนข้างสูง</span></td>
+            <td>120–129</td>
+            <td>&lt; 80</td>
+            <td>เริ่มเฝ้าระวัง</td>
+          </tr>
+          <tr>
+            <td><span class="badge" data-level="mid">ความดันสูงระยะ 1</span></td>
+            <td>130–139</td>
+            <td>80–89</td>
+            <td>ควรปรับพฤติกรรม/ติดตาม</td>
+          </tr>
+          <tr>
+            <td><span class="badge" data-level="high">ความดันสูงระยะ 2</span></td>
+            <td>140–179</td>
+            <td>90–109</td>
+            <td>ควรพบแพทย์</td>
+          </tr>
+          <tr>
+            <td><span class="badge" data-level="danger">ภาวะวิกฤต (ฉุกเฉิน)</span></td>
+            <td>≥ 180</td>
+            <td>≥ 110</td>
+            <td>ต้องไปโรงพยาบาลทันที</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="small muted" style="margin-top:8px">
+      * เกณฑ์ใช้เพื่อการติดตามเบื้องต้น ไม่แทนคำวินิจฉัยจากแพทย์
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>แหล่งอ้างอิง</h2>
+    <ul>
+      <li>สมาคมความดันโลหิตสูงแห่งประเทศไทย. (2562). แนวทางเวชปฏิบัติการป้องกัน วินิจฉัย และรักษาโรคความดันโลหิตสูงในประเทศไทย (Thai Hypertension Clinical Practice Guideline 2019). Bangkok: Thai Hypertension Society.</li>
+      <li>กระทรวงสาธารณสุข, กรมควบคุมโรค. (2566). คู่มือการคัดกรองและป้องกันโรคไม่ติดต่อเรื้อรัง (NCDs). สำนักโรคไม่ติดต่อ กรมควบคุมโรค กระทรวงสาธารณสุข.</li>
+      <li>สำนักงานหลักประกันสุขภาพแห่งชาติ (สปสช.). (2565). แนวทางการคัดกรองสุขภาพเพื่อป้องกันโรคเรื้อรัง. กรุงเทพฯ: สปสช.</li>
+      <li>กรมการแพทย์ กระทรวงสาธารณสุข. (2563). แนวทางการตรวจคัดกรองสุขภาพวัยผู้ใหญ่และผู้สูงอายุ. กระทรวงสาธารณสุข ประเทศไทย.</li>
+      <li>World Health Organization (WHO). (2021). <em>Hypertension Fact Sheet.</em>
+        <a href="https://www.who.int/news-room/fact-sheets/detail/hypertension" target="_blank" rel="noopener">Available online</a></li>
+    </ul>
+  </div>
+</section>
+  <footer>
+  © 2025 วิทยาลัยเทคนิคสมุทรสงคราม
+</footer>
+</body>
+</html>

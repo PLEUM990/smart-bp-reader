@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BP Web OCR</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <header>
+  <div class="title-group">
+    <img src="/static/logosstc.png" alt="logo">
+    <div class="header-text">
+      <h1>ระบบอ่านค่าความดันโลหิต (Smart BP Reader)</h1>
+      <p class="develop-by">พัฒนาโดย วิทยาลัยเทคนิคสมุทรสงคราม</p>
+
+    </div>
+  </div>
+
+  <nav class="nav-bar">
+    <a href="{{ url_for('index') }}">หน้าแรก</a>
+    <a href="{{ url_for('history') }}">ประวัติ/กราฟแนวโน้ม</a>
+    <a href="{{ url_for('guide') }}">เกณฑ์/คำอธิบาย</a>
+    <a href="{{ url_for('register') }}">ลงทะเบียน</a>
+  </nav>
+</header>
+
+  <section class="grid">
+    <div class="card">
+      <h2>อัพโหลด / ถ่ายภาพ</h2>
+
+      <div class="upload-area">
+        <form id="uploadForm" action="/api/upload" method="post" enctype="multipart/form-data">
+          <input type="file" id="fileInput" name="file" accept="image/*" capture="environment">
+          <label for="fileInput" class="upload-label">เลือกไฟล์หรือถ่ายภาพ</label>
+        </form>
+
+        <div class="preview multi">
+          <div class="pane">
+            <video id="video" autoplay playsinline muted></video>
+            <div class="hint small muted">ภาพสดจากกล้อง</div>
+          </div>
+          <div class="pane">
+            <img id="preview" src="" alt="ภาพล่าสุด" hidden>
+            <div class="hint small muted">ภาพที่แคป/อัพโหลดล่าสุด</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <button id="btnStart" class="btn btn-primary">เปิดกล้อง</button>
+        <button id="btnCapture" class="btn">แคปภาพ</button>
+        <button id="btnStop" class="btn btn-outline" disabled>ปิดกล้อง</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>ผลการตรวจจับ</h2>
+
+      <div id="detection-results" class="results" hidden>
+        <div class="kv">
+          <span>SYS</span>
+          <strong id="valSYS">--</strong>
+          <input type="number" id="editSYS" class="edit-value" min="0" max="200">
+        </div>
+        <div class="kv">
+          <span>DIA</span>
+          <strong id="valDIA">--</strong>
+          <input type="number" id="editDIA" class="edit-value" min="0" max="200">
+        </div>
+        <div class="kv">
+          <span>PULSE</span>
+          <strong id="valPULSE">--</strong>
+          <input type="number" id="editPULSE" class="edit-value" min="0" max="200">
+        </div>
+      </div>
+
+      <!-- สรุปผลความเสี่ยงแบบการ์ดใหญ่ ใต้ผล OCR -->
+      <div id="bp-interpretation" class="risk-card" hidden></div>
+
+      <!-- ย้าย "ชื่อ" มาอยู่ด้านล่างผลตรวจ ก่อนปุ่มบันทึก -->
+      <div class="row name-row" id="nameSection" hidden>
+        <label for="patientName" class="lbl">ชื่อ</label>
+        <input id="patientName" class="name-input" list="nameList" placeholder="เช่น นาย รัฐกรณ์ แกลโกศล" />
+        <datalist id="nameList"></datalist>
+      </div>
+
+      <!-- เพิ่มช่องกรอกเลข ID ผู้ป่วย (รูปแบบเดิม: input + datalist) -->
+      <div class="row name-row" id="idSection" hidden>
+        <label for="patientID" class="lbl">เลข ID</label>
+        <input id="patientID" class="name-input" list="idList" placeholder="เช่น 0001" />
+        <datalist id="idList"></datalist>
+      </div>
+
+      <div class="row" id="action-buttons" hidden>
+        <button id="btnSave" class="btn btn-success">บันทึก</button>
+        <button id="btnCancel" class="btn btn-outline">ยกเลิก</button>
+      </div>
+
+      <div id="status" class="status">รอการอัพโหลดหรือถ่ายภาพ...</div>
+    </div>
+
+    <div class="card">
+      <h2>(ผลการตรวจจับตัวเลข)</h2>
+      <div class="preview">
+        <img id="debugImage" src="" alt="OCR debug" hidden />
+      </div>
+      <p class="small muted">ภาพนี้วาดกรอบและค่าตัวอักษรที่ตรวจพบ</p>
+    </div>
+  </section>
+
+  <canvas id="canvas" hidden></canvas>
+<script src="{{ url_for('static', filename='app.js') }}?v=2"></script>
+
+  <footer>
+  © 2025 วิทยาลัยเทคนิคสมุทรสงคราม
+</footer>
+
+</body>
+</html>

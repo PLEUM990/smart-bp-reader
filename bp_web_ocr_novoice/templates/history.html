@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ประวัติ & กราฟแนวโน้ม</title>
+
+  <!-- ใช้ style.css แบบเดียวกับ index -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/th.js"></script>
+</head>
+<body>
+
+  <!-- HEADER: ใช้โครงเดียวกับไฟล์ index -->
+<header>
+  <div class="title-group">
+    <img src="/static/logosstc.png" alt="logo">
+    <div class="header-text">
+      <h1>ระบบอ่านค่าความดันโลหิต (Smart BP Reader)</h1>
+      <p class="develop-by">พัฒนาโดย วิทยาลัยเทคนิคสมุทรสงคราม</p>
+
+    </div>
+  </div>
+
+  <nav class="nav-bar">
+    <a href="{{ url_for('index') }}">หน้าแรก</a>
+    <a href="{{ url_for('history') }}">ประวัติ/กราฟแนวโน้ม</a>
+    <a href="{{ url_for('guide') }}">เกณฑ์/คำอธิบาย</a>
+    <a href="{{ url_for('register') }}">ลงทะเบียน</a>
+  </nav>
+  
+</header>
+
+   <!-- เนื้อหาเดิมของ history (อัปเดต: เพิ่ม date-range ปรับ layout) -->
+  <section class="container">
+    <div class="card">
+      <!-- header แถวเดียว: หัวเรื่องซ้าย / date-range ขวา -->
+      <div class="chart-header" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+        <h2 style="margin:0;padding:0;">แนวโน้ม (SYS · DIA · PULSE)</h2>
+
+        <!-- date range controls (มุมขวา) -->
+        <div class="date-range" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <label style="font-size:13px;color:var(--muted);">ช่วงวันที่</label>
+          <input id="dateFrom" type="text" lang="th-TH" style="height:34px;padding:6px;border-radius:6px;border:1px solid var(--border);" />
+          <span style="font-size:16px;color:var(--muted);">ถึง</span>
+          <input id="dateTo" type="text" lang="th-TH" style="height:34px;padding:6px;border-radius:6px;border:1px solid var(--border);" />
+          <button id="btnApplyDate" class="btn" style="height:34px;padding:6px 10px;">Apply</button>
+          <button id="btnClearDate" class="btn btn-outline" style="height:34px;padding:6px 10px;">Clear</button>
+        </div>
+      </div>
+
+      <div class="chart-shell" style="margin-top:12px;">
+        <div class="chart-container" style="height:420px;">
+          <canvas id="chartAll"></canvas>
+        </div>
+      </div>
+
+      <div class="switch-row" style="margin-top:12px;">
+        <label class="switch">
+          <input id="switchLabels" type="checkbox">
+          <span class="track"><span class="thumb"></span></span>
+        </label>
+        <div>
+          <div class="switch-label">ข้อความบนจุด: <strong id="switchStateText">แสดง</strong></div>
+          <div class="switch-note">เลื่อนสวิตช์เพื่อแสดง/ซ่อนข้อความบนจุด</div>
+        </div>
+      </div>
+
+      <div class="small muted" style="margin-top:8px;">
+        จุดที่เป็น <strong>ต่ำ</strong> จะถูกเน้น (ขนาดใหญ่) และ tooltip จะแสดงสถานะเมื่อชี้เมาส์
+      </div>
+    </div>
+
+    <!-- (ส่วนค้นหาและตารางเหมือนเดิม) -->
+    <div class="card" id="searchCard">
+      <h2>ค้นหาตามชื่อ</h2>
+      <div class="row name-row">
+        <input id="qName" class="name-input" list="userList" placeholder="พิมพ์ชื่อหรือเลข ID แล้วเลือก หรือกด ค้นหา">
+        <datalist id="userList"></datalist>
+        <button id="btnSearch" class="btn">ค้นหา</button>
+        <button id="btnAll" class="btn btn-outline">ดูทั้งหมด</button>
+      </div>
+      <div class="small muted">* ค้นแบบไม่สนตัวพิมพ์เล็กใหญ่ (case-insensitive)</div>
+      <div class="small muted">* สามารถค้นหาด้วยชื่อหรือเลข ID ได้</div>
+    </div>
+
+    <div class="card" id="summaryCard" style="display:none;">
+      <h2>ข้อมูลล่าสุด</h2>
+      <div class="table-wrap">
+        <table class="table tbl-compact">
+          <thead>
+            <tr><th>เวลา</th><th>เลข ID</th><th>ชื่อ</th><th>SYS</th><th>DIA</th><th>PULSE</th><th></th></tr>
+          </thead>
+          <tbody id="summaryBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" id="historySimple" style="display:none;">
+      <h2>ประวัติ</h2>
+      <div class="table-wrap">
+        <table class="table" id="tbl">
+          <thead>
+            <tr><th>เวลา</th><th>SYS</th><th>DIA</th><th>PULSE</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="small muted">เลือกผู้ใช้จากช่องด้านบน หรือกด “ดูทั้งหมด” เพื่อแสดงประวัติทั้งหมด</div>
+    </div>
+  </section>
+
+<script>
+/* plugin: วาดแถบสีหลังกราฟ (ไม่เกี่ยวกับ switch) */
+const bandsPlugin = {
+  id: 'bands',
+  beforeDraw(chart, args, opts) {
+    const {ctx, chartArea, scales} = chart;
+    if (!chartArea || !opts || !opts.bands) return;
+    const {left, right} = chartArea;
+    const y = scales.y;
+    ctx.save();
+    opts.bands.forEach(b => {
+      const y1 = y.getPixelForValue(b.from);
+      const y2 = y.getPixelForValue(b.to);
+      const t = Math.min(y1, y2), h = Math.abs(y2 - y1);
+      ctx.globalAlpha = b.alpha ?? 0.08;
+      ctx.fillStyle = b.color || '#999';
+      ctx.fillRect(left, t, right - left, h);
+      if (b.label) {
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = b.textColor || '#333';
+        ctx.font = '14px system-ui';
+        ctx.fillText(b.label, left + 8, t + 16);
+      }
+    });
+    ctx.restore();
+  }
+};
+Chart.register(bandsPlugin);
+
+/* plugin: วาดข้อความบนจุด */
+const pointStatusPlugin = {
+  id: 'pointStatus',
+  afterDatasetsDraw(chart, args, options) {
+    if (!options || options.enabled === false) return;
+    const {ctx, data} = chart;
+    ctx.save();
+    ctx.font = options.font || '13px system-ui';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    for (let di = 0; di < data.datasets.length; di++) {
+      const ds = data.datasets[di];
+      const meta = chart.getDatasetMeta(di);
+      for (let i = 0; i < meta.data.length; i++) {
+        const el = meta.data[i];
+        if (!el) continue;
+        const val = ds.data[i];
+        if (val === null || val === undefined) continue;
+        let status = '';
+        if (ds.label.includes('SYS')) status = calcSYSStatus(val);
+        else if (ds.label.includes('DIA')) status = calcDIAStatus(val);
+        else if (ds.label.includes('PULSE')) status = calcPULSEStatus(val);
+        let color = '#222';
+        if (status === 'อันตราย') color = '#a30000';
+        else if (status === 'สูง' || status === 'เริ่มสูง') color = '#d46b00';
+        else if (status === 'อาจปรับลดยา' || status === 'อาจปรับยา') color = '#1e90ff';
+        else if (status === 'ต่ำ') color = '#6f42c1';
+        else if (status === 'ปกติ' || status === 'อยู่ในเกณฑ์ดี') color = '#2e7d32';
+        const px = el.x;
+        const py = el.y;
+        ctx.fillStyle = color;
+        ctx.fillText(status, px, py - 10);
+      }
+    }
+    ctx.restore();
+  }
+};
+Chart.register(pointStatusPlugin);
+
+/* แม่แบบกฎสถานะ */
+function calcSYSStatus(v){
+  v = Number(v);
+  if (isNaN(v)) return '';
+  if (v >= 161) return 'อันตราย';
+  if (v >= 141) return 'สูง';
+  if (v >= 131) return 'เริ่มสูง';
+  if (v >= 90)  return 'ปกติ';
+  return 'ต่ำ';
+}
+function calcDIAStatus(v){
+  v = Number(v);
+  if (isNaN(v)) return '';
+  if (v >= 101) return 'อันตราย';
+  if (v >= 90)  return 'สูง';
+  if (v >= 80)  return 'เริ่มสูง';
+  if (v >= 60)  return 'ปกติ';
+  return 'ต่ำ';
+}
+function calcPULSEStatus(v){
+  v = Number(v);
+  if (isNaN(v)) return '';
+  if (v < 50) return 'ต่ำ';
+  if (v > 100) return 'สูง';
+  return 'ปกติ';
+}
+
+/* MAIN */
+(async function(){
+  const qName = document.getElementById('qName');
+  const btnSearch = document.getElementById('btnSearch');
+  const btnAll = document.getElementById('btnAll');
+  const tbody = document.querySelector('#tbl tbody');
+  const switchLabels = document.getElementById('switchLabels');
+  const switchStateText = document.getElementById('switchStateText');
+  const dateFromInput = document.getElementById('dateFrom');
+  const dateToInput = document.getElementById('dateTo');
+  const btnApplyDate = document.getElementById('btnApplyDate');
+  const btnClearDate = document.getElementById('btnClearDate');
+
+  let chartAll = null;
+
+  // เก็บแถวปัจจุบัน (state) — this holds ALL rows from server (unfiltered)
+  let currentRows = [];
+  // โหมดดูทั้งหมด: เมื่อกด "ดูทั้งหมด" ให้ไม่แสดงการ์ดข้อมูลล่าสุด
+  let isAllView = false;
+
+  // อ่านสถานะจาก localStorage (string "true"/"false") — ค่าเริ่มต้น true ถ้าไม่มี
+  const stored = localStorage.getItem('showPointLabels');
+  let labelsShown = (stored === null) ? true : (stored === 'true');
+
+  // ซิงค์ UI สวิตช์
+  switchLabels.checked = labelsShown;
+  switchStateText.textContent = labelsShown ? 'แสดง' : 'ซ่อน';
+
+  function renderTable(rows){
+    tbody.innerHTML = '';
+    const sorted = (rows || []).slice().sort((a,b) => {
+      const da = parseTimestamp(a.timestamp);
+      const db = parseTimestamp(b.timestamp);
+      if (da && db) return db - da; // ใหม่สุดอยู่บน (DESC)
+      const sa = (a.timestamp||'');
+      const sb = (b.timestamp||'');
+      return sb.localeCompare(sa);
+    });
+    for(const r of sorted){
+      const tr = document.createElement('tr');
+      const s = (r.SYS==null || r.SYS==='') ? '' : Number(r.SYS);
+      const d = (r.DIA==null || r.DIA==='') ? '' : Number(r.DIA);
+      const p = (r.PULSE==null || r.PULSE==='') ? '' : Number(r.PULSE);
+      tr.innerHTML = `<td>${formatDMY(r.timestamp)}</td>
+                      <td>${isNaN(s)?'':s}</td>
+                      <td>${isNaN(d)?'':d}</td>
+                      <td>${isNaN(p)?'':p}</td>`;
+      tbody.appendChild(tr);
+    }
+  }
+
+  function setHistoryVisible(show){
+    const card = document.getElementById('historySimple');
+    card.style.display = show ? '' : 'none';
+  }
+
+  // โหลดรายชื่อทั้งหมดสำหรับ datalist
+  async function loadUsersList(){
+    try {
+      const res = await fetch('/api/users');
+      const data = await res.json();
+      const list = document.getElementById('userList');
+      list.innerHTML = '';
+      if (data && data.ok && Array.isArray(data.users)){
+        data.users.forEach(u => {
+          const opt1 = document.createElement('option');
+          opt1.value = u.full_name;
+          opt1.label = `${u.full_name} · ${u.user_id}`;
+          list.appendChild(opt1);
+          const opt2 = document.createElement('option');
+          opt2.value = u.user_id;
+          opt2.label = `${u.user_id} · ${u.full_name}`;
+          list.appendChild(opt2);
+        });
+      }
+    } catch (e) { /* ignore populate errors */ }
+  }
+
+  // แสดงสรุปผลล่าสุด สำหรับรายชื่อที่กรองปัจจุบัน
+  function renderSummary(rows){
+    const card = document.getElementById('summaryCard');
+    const body = document.getElementById('summaryBody');
+    // ถ้าอยู่ในโหมดดูทั้งหมด ไม่ต้องแสดงการ์ดสรุป
+    if (isAllView) {
+      card.style.display = 'none';
+      body.innerHTML = '';
+      return;
+    }
+    if (!rows || rows.length === 0){
+      card.style.display = 'none';
+      body.innerHTML = '';
+      return;
+    }
+    const latest = rows[rows.length - 1];
+    const t = formatDMY(latest.timestamp || '');
+    const pid = latest.patient_id || '';
+    const name = latest.name || '';
+    const sys = Number(latest.SYS);
+    const dia = Number(latest.DIA);
+    const pul = Number(latest.PULSE);
+    const s1 = calcSYSStatus(sys);
+    const s2 = calcDIAStatus(dia);
+    const s3 = calcPULSEStatus(pul);
+    const interp = `SYS: ${s1} | DIA: ${s2} | PULSE: ${s3}`;
+    body.innerHTML = `<tr>
+      <td>${t}</td>
+      <td>${pid}</td>
+      <td>${name}</td>
+      <td>${isNaN(sys)?'':sys}</td>
+      <td>${isNaN(dia)?'':dia}</td>
+      <td>${isNaN(pul)?'':pul}</td>
+      <td>${interp}</td>
+    </tr>`;
+    card.style.display = '';
+  }
+
+  const showBands = false;
+
+  function mkConfig(labels, datasets, bands){
+    return {
+      type: 'line',
+      data: { labels, datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        stacked: false,
+        layout: { padding: { top: 8, right: 12, bottom: 8, left: 12 } },
+        scales: {
+          y: {
+            min: 50,
+            max: 210,
+            ticks: { stepSize: 10, font: {size:13}, color:'#374151' },
+            grid: { color: '#e6e9ef' },
+            border: { color: '#cbd5e1' },
+            title: { display: false, text: 'ความดัน (mmHg)', font:{size:14, weight:'600'}, color:'#111827' }
+          },
+          y1: {
+            position: 'right',
+            grid: { drawOnChartArea: false, color: '#e6e9ef' },
+            border: { color: '#cbd5e1' },
+            min: 50,
+            max: 210,
+            ticks: { stepSize: 10, font:{size:13}, color:'#374151' },
+            title: { display: false, text: 'ชีพจร (bpm)', font:{size:14, weight:'600'}, color:'#111827' }
+          }
+        },
+        plugins: {
+          legend: { display: true, position: 'top', labels:{ font:{size:13, weight:'600'}, usePointStyle:true, padding:12 } },
+          tooltip: {
+            enabled: true,
+            backgroundColor: '#111827',
+            titleColor: '#ffffff',
+            bodyColor: '#f9fafb',
+            borderColor: '#1f2937',
+            borderWidth: 1,
+            titleFont: {size:14, weight:'600'},
+            bodyFont: {size:13},
+            callbacks: {
+              label: function(context){
+                const label = context.dataset.label || '';
+                const val = context.parsed.y;
+                let status = '';
+                if (label.includes('SYS')) status = calcSYSStatus(val);
+                else if (label.includes('DIA')) status = calcDIAStatus(val);
+                else if (label.includes('PULSE')) status = calcPULSEStatus(val);
+                return label + ': ' + (val===null? '—' : val) + '  (' + status + ')';
+              }
+            }
+          },
+          bands: { bands: showBands ? bands : [] },
+          // ใช้ค่า labelsShown ที่อ่านมาจาก localStorage / state
+          pointStatus: { enabled: labelsShown, font: '13px system-ui' }
+        },
+        elements: {
+          point: { hoverRadius: 6, radius: 3, borderWidth: 1.5 },
+          line: { tension: 0, borderWidth: 2 }
+        }
+      }
+    };
+  }
+
+  // แปลง timestamp text เป็น Date object อย่างปลอดภัย
+  function parseTimestamp(ts){
+    if (!ts) return null;
+    // ถ้าเป็นรูปแบบ "YYYY-MM-DD HH:MM:SS" ให้เปลี่ยน space เป็น 'T' เพื่อให้ Date() อ่านได้ข้ามเบราว์เซอร์
+    const s = ts.replace(' ', 'T');
+    const d = new Date(s);
+    if (!isNaN(d)) return d;
+    // fallback: try replacing / with - or adding timezone
+    const s2 = ts.replace(/ /g, 'T').replace(/\//g,'-');
+    const d2 = new Date(s2);
+    return isNaN(d2) ? null : d2;
+  }
+  // แปลง YYYY-MM-DD -> DD/MM/YYYY สำหรับป้ายกำกับปฏิทิน
+  function formatYMDToDMY(ymd){
+    if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return '';
+    const [y,m,d] = ymd.split('-');
+    return `${d}/${m}/${y}`;
+  }
+  // แปลงรูปแบบเวลาเป็น วัน/เดือน/ปี ชั่วโมง:นาที (เช่น 17/11/2025 08:05)
+  function formatDMY(ts){
+    const d = parseTimestamp(ts);
+    if (!d) return ts || '';
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mi = String(d.getMinutes()).padStart(2, '0');
+    return `${dd}/${mm}/${yyyy} ${hh}:${mi}`;
+  }
+
+  // คืน rows ที่ถูกกรองตามช่วงวันที่ (inclusive)
+  function filterRowsByDate(rows, fromIsoDate, toIsoDate){
+    // if both null -> no filter
+    if (!fromIsoDate && !toIsoDate) return rows.slice();
+    // fromIsoDate e.g. "2025-10-30", toIsoDate e.g. "2025-11-05"
+    let fromTs = null, toTs = null;
+    if (fromIsoDate){
+      fromTs = new Date(fromIsoDate + 'T00:00:00');
+    }
+    if (toIsoDate){
+      // include whole day
+      toTs = new Date(toIsoDate + 'T23:59:59.999');
+    }
+    return rows.filter(r => {
+      const d = parseTimestamp(r.timestamp);
+      if (!d) return false;
+      if (fromTs && d < fromTs) return false;
+      if (toTs && d > toTs) return false;
+      return true;
+    });
+  }
+
+  function renderCharts(rows){
+    // rows ที่เข้ามาควรเป็น rows ที่กรองแล้ว (filtered)
+    const labels = rows.map(r => formatDMY(r.timestamp));
+    const sys = rows.map(r => (r.SYS==null || r.SYS==='') ? null : Number(r.SYS));
+    const dia = rows.map(r => (r.DIA==null || r.DIA==='') ? null : Number(r.DIA));
+    const pulse = rows.map(r => (r.PULSE==null || r.PULSE==='') ? null : Number(r.PULSE));
+
+    const sysPointRadius = sys.map(v => (v!==null && !isNaN(v) && calcSYSStatus(v) === 'ต่ำ') ? 9 : 5);
+    const diaPointRadius = dia.map(v => (v!==null && !isNaN(v) && calcDIAStatus(v) === 'ต่ำ') ? 9 : 5);
+    const pulsePointRadius = pulse.map(v => (v!==null && !isNaN(v) && calcPULSEStatus(v) === 'ต่ำ') ? 9 : 5);
+
+    const sysPointBackground = sys.map(v => (v!==null && !isNaN(v) && calcSYSStatus(v) === 'ต่ำ') ? '#6f42c1' : '#ffffff');
+    const diaPointBackground = dia.map(v => (v!==null && !isNaN(v) && calcDIAStatus(v) === 'ต่ำ') ? '#6f42c1' : '#ffffff');
+    const pulsePointBackground = pulse.map(v => (v!==null && !isNaN(v) && calcPULSEStatus(v) === 'ต่ำ') ? '#6f42c1' : '#ffffff');
+
+    const datasets = [
+      {
+        label: 'SYS (mmHg)',
+        data: sys,
+        borderColor: '#dc2626', backgroundColor: '#dc2626',
+        tension: 0, borderWidth: 2,
+        pointRadius: sysPointRadius,
+        pointBackgroundColor: sysPointBackground,
+        pointBorderColor: sys.map(_ => '#dc2626'),
+        pointStyle: sys.map(v => (v!==null && !isNaN(v) && calcSYSStatus(v) === 'ต่ำ') ? 'rectRot' : 'circle'),
+        spanGaps: true,
+        yAxisID: 'y'
+      },
+      {
+        label: 'DIA (mmHg)',
+        data: dia,
+        borderColor: '#2563eb', backgroundColor: '#2563eb',
+        tension: 0, borderWidth: 2,
+        pointRadius: diaPointRadius,
+        pointBackgroundColor: diaPointBackground,
+        pointBorderColor: dia.map(_ => '#2563eb'),
+        pointStyle: dia.map(v => (v!==null && !isNaN(v) && calcDIAStatus(v) === 'ต่ำ') ? 'rectRot' : 'circle'),
+        spanGaps: true,
+        yAxisID: 'y'
+      },
+      {
+        label: 'PULSE (bpm)',
+        data: pulse,
+        borderColor: '#059669', backgroundColor: '#059669',
+        tension: 0, borderWidth: 2,
+        pointRadius: pulsePointRadius,
+        pointBackgroundColor: pulsePointBackground,
+        pointBorderColor: pulse.map(_ => '#059669'),
+        pointStyle: pulse.map(v => (v!==null && !isNaN(v) && calcPULSEStatus(v) === 'ต่ำ') ? 'rectRot' : 'circle'),
+        spanGaps: true,
+        yAxisID: 'y1'
+      }
+    ];
+
+    const sysBands = [
+      {from: 161, to: 260, color: 'red',    alpha: 0.06, label:'อันตราย'},
+      {from: 141, to: 160, color: 'orange', alpha: 0.06, label:'สูง'},
+      {from: 131, to: 140, color: 'gold',   alpha: 0.06, label:'เริ่มสูง'},
+      {from: 90,  to: 130, color: 'green',  alpha: 0.06, label:'ปกติ'},
+      {from: 0,   to: 89,  color: 'purple', alpha: 0.04, label:'ต่ำ'}
+    ];
+
+    const ctx = document.getElementById('chartAll').getContext('2d');
+    if(chartAll) chartAll.destroy();
+    chartAll = new Chart(ctx, mkConfig(labels, datasets, sysBands));
+  }
+
+  // Flatpickr instances for official calendar UI with Thai locale
+  const fpFrom = flatpickr(dateFromInput, {
+    altInput: true,
+    altFormat: 'd/m/Y',
+    dateFormat: 'Y-m-d',
+    allowInput: true,
+    locale: flatpickr.l10ns.th
+  });
+  const fpTo = flatpickr(dateToInput, {
+    altInput: true,
+    altFormat: 'd/m/Y',
+    dateFormat: 'Y-m-d',
+    allowInput: true,
+    locale: flatpickr.l10ns.th
+  });
+
+  // ฟังก์ชันช่วย: กรองและอัปเดตกราฟ+ตารางตามค่าใน input
+  function applyFiltersAndRender(){
+    const from = dateFromInput.value || null; // "YYYY-MM-DD" or ''
+    const to = dateToInput.value || null;
+    // filter by name first if provided (server-side search done already when loading by name; but keep client-side safe)
+    const nameQuery = qName.value.trim();
+    let rows = currentRows.slice();
+    if (nameQuery){
+      const q = nameQuery.toLowerCase();
+      rows = rows.filter(r => (r.name||'').toLowerCase().includes(q) || (r.patient_id||'').toLowerCase().includes(q));
+    }
+    // then apply date filter
+    const filtered = filterRowsByDate(rows, from, to);
+    renderCharts(filtered);
+    renderTable(filtered);
+    renderSummary(filtered);
+    // update URL params (name, dateFrom, dateTo) without reload
+    const params = new URLSearchParams(location.search);
+    if (nameQuery) params.set('name', nameQuery); else params.delete('name');
+    if (from) params.set('dateFrom', from); else params.delete('dateFrom');
+    if (to) params.set('dateTo', to); else params.delete('dateTo');
+    const newUrl = `${location.pathname}?${params.toString()}`;
+    history.replaceState(null, '', params.toString() ? newUrl : location.pathname);
+  }
+
+  async function load(name){
+    // ตั้งค่าโหมดดูทั้งหมดตามการมี/ไม่มีชื่อค้นหา
+    isAllView = !(name && name.trim());
+    // ถ้าไม่ระบุชื่อ ให้ดึง "ทั้งหมด" จากเซิร์ฟเวอร์ (ไม่ใส่พารามิเตอร์ name)
+    const url = !isAllView ? `/api/records?name=${encodeURIComponent(name.trim())}` : `/api/records`;
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      const rows = (data && data.rows) ? data.rows : [];
+      currentRows = Array.isArray(rows) ? rows : [];
+      applyFiltersAndRender();
+      setHistoryVisible(true);
+    } catch (e) {
+      console.warn('fetch /api/records failed', e);
+      currentRows = [];
+      renderTable([]);
+      renderSummary([]);
+      setHistoryVisible(false);
+    }
+  }
+
+  // ปุ่มค้นหา / ดูทั้งหมด - ปรับให้เขียน query string ด้วย (เก็บคำค้นเวลา reload)
+  btnSearch.addEventListener('click', () => {
+    const q = qName.value.trim();
+    if (q) {
+      isAllView = false;
+      // ใส่พารามิเตอร์ ?name=... ลงใน URL โดยไม่ reload
+      const params = new URLSearchParams(location.search);
+      params.set('name', q);
+      const newUrl = `${location.pathname}?${params.toString()}`;
+      history.replaceState(null, '', newUrl);
+      load(q);
+    } else {
+      // ถ้ากดค้นหาโดยเว้นว่าง ให้ลบพารามิเตอร์ออก
+      const params = new URLSearchParams(location.search);
+      params.delete('name');
+      const newUrl = `${location.pathname}${params.toString() ? '?'+params.toString() : ''}`;
+      history.replaceState(null, '', newUrl);
+      isAllView = true;
+      load();
+    }
+  });
+
+  btnAll.addEventListener('click', () => {
+    qName.value = '';
+    // ลบพารามิเตอร์ name ออกจาก URL
+    const params = new URLSearchParams(location.search);
+    params.delete('name');
+    params.delete('dateFrom');
+    params.delete('dateTo');
+    history.replaceState(null, '', location.pathname);
+    // clear inputs too
+    dateFromInput.value = '';
+    dateToInput.value = '';
+    isAllView = true;
+    load();
+  });
+
+  // เมื่อผู้ใช้เลือกค่าจาก select ให้โหลดทันที
+  qName.addEventListener('change', () => {
+    const q = qName.value.trim();
+    if (q){
+      isAllView = false;
+      const params = new URLSearchParams(location.search);
+      params.set('name', q);
+      const newUrl = `${location.pathname}?${params.toString()}`;
+      history.replaceState(null, '', newUrl);
+      load(q);
+    }
+  });
+
+  // เมื่อ switch เปลี่ยน: บันทึกลง localStorage แล้วอัปเดตกราฟทันทีโดยใช้ currentRows
+  switchLabels.addEventListener('change', (e) => {
+    const show = !!e.target.checked;
+    localStorage.setItem('showPointLabels', show ? 'true' : 'false');
+    labelsShown = show;
+    switchStateText.textContent = show ? 'แสดง' : 'ซ่อน';
+
+    // รีเรนเดอร์กราฟจาก currentRows (จะใช้ labelsShown ปัจจุบัน)
+    applyFiltersAndRender();
+  });
+
+  // ปุ่ม Apply ช่วงวันที่
+  btnApplyDate.addEventListener('click', (e) => {
+    applyFiltersAndRender();
+  });
+
+  // ปุ่ม Clear ช่วงวันที่
+  btnClearDate.addEventListener('click', (e) => {
+    fpFrom.clear();
+    fpTo.clear();
+    applyFiltersAndRender();
+  });
+
+  // เริ่มต้น: โหลดข้อมูล (อ่าน query string ถ้ามี) และตั้งค่า inputs date จาก URL ถ้ามี
+  await loadUsersList();
+  const params = new URLSearchParams(location.search);
+  const initName = params.get('name');
+  const initDateFrom = params.get('dateFrom');
+  const initDateTo = params.get('dateTo');
+  if (initName){ qName.value = initName; }
+  if (initDateFrom) fpFrom.setDate(initDateFrom, true);
+  if (initDateTo) fpTo.setDate(initDateTo, true);
+
+  if (initName) {
+    await load(initName);
+  } else {
+    // เริ่มต้นยังไม่โหลดทั้งหมดจนกว่าผู้ใช้กด "ดูทั้งหมด" หรือค้นหา
+    setHistoryVisible(false);
+    renderTable([]);
+    renderSummary([]);
+  }
+})();
+</script>
+
+<footer>
+  © 2025 วิทยาลัยเทคนิคสมุทรสงคราม
+</footer>
+
+</body>
+</html>

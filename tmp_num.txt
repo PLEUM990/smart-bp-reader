@@ -1,0 +1,202 @@
+1: import os, io, base64, csv, datetime
+2: from flask import Flask, render_template, request, jsonify, redirect, url_for
+3: from PIL import Image
+4: import numpy as np
+5: import cv2
+6: 
+7: from ocr_logic import run_ocr_and_debug
+8: 
+9: app = Flask(__name__)
+10: 
+11: # -------- Paths & env --------
+12: DATA_DIR = os.environ.get("DATA_DIR", "data")
+13: os.makedirs(DATA_DIR, exist_ok=True)
+14: 
+15: DEBUG_DIR = os.path.join(DATA_DIR, "debug")
+16: os.makedirs(DEBUG_DIR, exist_ok=True)
+17: 
+18: CSV_PATH = os.path.join(DATA_DIR, "bp_records.csv")
+19: USERS_CSV_PATH = os.path.join(DATA_DIR, "users.csv")
+20: DISCORD_WEBHOOK = "https://discord.com/api/webhooks/XXXXXXXX/XXXXX"  # ใส่ของคุณ
+21: 
+22: # -------- CSV setup --------
+23: def init_csv():
+24:     if not os.path.exists(USERS_CSV_PATH):
+25:         with open(USERS_CSV_PATH, "w", newline="", encoding="utf-8") as f:
+26:             csv.writer(f).writerow(["user_id", "full_name", "created_at"])
+27: 
+28:     if not os.path.exists(CSV_PATH):
+29:         with open(CSV_PATH, "w", newline="", encoding="utf-8") as f:
+30:             csv.writer(f).writerow(["timestamp", "patient_id", "name", "SYS", "DIA", "PULSE"])
+31: 
+32: init_csv()
+33: 
+34: # -------- Views --------
+35: @app.route("/")
+36: def index():
+37:     return render_template("index.html")
+38: 
+39: @app.route("/history")
+40: def history():
+41:     return render_template("history.html")
+42: 
+43: @app.route("/guide")
+44: def guide():
+45:     return render_template("guide.html")
+46: 
+47: @app.route("/register")
+48: def register():
+49:     return render_template("register.html")
+50: 
+51: # -------- Register API (CSV Only) --------
+52: def get_next_sequential_id():
+53:     max_id = 0
+54:     if os.path.exists(USERS_CSV_PATH):
+55:         with open(USERS_CSV_PATH, "r", encoding="utf-8") as f:
+56:             reader = csv.reader(f)
+57:             next(reader)
+58:             for row in reader:
+59:                 try:
+60:                     max_id = max(max_id, int(row[0]))
+61:                 except:
+62:                     pass
+63:     return f"{max_id+1:04d}"
+64: 
+65: @app.route("/api/register", methods=["POST"])
+66: def api_register():
+67:     data = request.get_json(force=True, silent=True) or {}
+68:     full_name = data.get("full_name","").strip()
+69:     if not full_name:
+70:         return jsonify({"error": "กรุณากรอกชื่อ-นามสกุล"}), 400
+71: 
+72:     user_id = get_next_sequential_id()
+73:     ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+74: 
+75:     with open(USERS_CSV_PATH, "a", newline="", encoding="utf-8") as f:
+76:         csv.writer(f).writerow([user_id, full_name, ts])
+77: 
+78:     return jsonify({
+79:         "ok": True,
+80:         "user_id": user_id,
+81:         "message": f"ลงทะเบียนสำเร็จ! เลข ID ของคุณคือ: {user_id}"
+82:     })
+83: 
+84: # -------- Load Records --------
+85: def load_rows(filter_name=None):
+86:     rows = []
+87:     if not os.path.exists(CSV_PATH):
+88:         return rows
+89:     with open(CSV_PATH, "r", encoding="utf-8") as f:
+90:         reader = csv.DictReader(f)
+91:         for r in reader:
+92:             if filter_name:
+93:                 if filter_name.lower() not in r["name"].lower() and filter_name.lower() not in r["patient_id"]:
+94:                     continue
+95:             rows.append(r)
+96:     rows.sort(key=lambda x: x["timestamp"])
+97:     return rows
+98: 
+99: @app.route("/api/records")
+100: def api_records():
+101:     key = request.args.get("name","").strip()
+102:     return jsonify({"ok": True, "rows": load_rows(key)})
+103: 
+104: # -------- Upload OCR --------
+105: def read_image_to_bgr(file):
+106:     arr = np.array(Image.open(io.BytesIO(file.read())).convert("RGB"))[:, :, ::-1]
+107:     return arr
+108: 
+109: @app.route("/api/upload", methods=["POST"])
+110: def api_upload():
+111:     f = request.files.get("file")
+112:     if not f:
+113:         return jsonify({"error":"no file"}), 400
+114:     bgr = read_image_to_bgr(f)
+115:     values, dbg = run_ocr_and_debug(bgr)
+116:     _, buf = cv2.imencode(".png", dbg)
+117:     return jsonify({
+118:         "ok": True,
+119:         "values": values,
+120:         "debug_png_b64": base64.b64encode(buf).decode(),
+121:         "meta": {"w": dbg.shape[1], "h": dbg.shape[0]}
+122:     })
+123: 
+124: # -------- Save BP (CSV Only) --------
+125: @app.route("/api/save", methods=["POST"])
+126: def api_save():
+127:     d = request.get_json() or {}
+128:     name, pid = d.get("name","").strip(), d.get("patient_id","").strip()
+129:     SYS, DIA, PULSE = d.get("SYS"), d.get("DIA"), d.get("PULSE")
+130:     debug = d.get("debug_png_b64")
+131:     ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+132: 
+133:     if not pid:
+134:         return jsonify({"error":"กรุณาระบุ ID"}), 400
+135: 
+136:     user_exist = False
+137:     with open(USERS_CSV_PATH, "r", encoding="utf-8") as f:
+138:         for row in csv.reader(f):
+139:             if row and row[0] == pid:
+140:                 user_exist = True
+141: 
+142:     if not user_exist:
+143:         return jsonify({"error":"ไม่พบ ID นี้ กรุณาลงทะเบียน"}), 400
+144: 
+145:     with open(CSV_PATH, "a", newline="", encoding="utf-8") as f:
+146:         csv.writer(f).writerow([ts, pid, name, SYS or "", DIA or "", PULSE or ""])
+147: 
+148:     # save debug image
+149:     debug_path = None
+150:     if debug:
+151:         if "," in debug: debug = debug.split(",",1)[1]
+152:         img = base64.b64decode(debug)
+153:         safe = "".join(c for c in pid if c.isalnum())
+154:         fname = f"{ts.replace(':','').replace(' ','_')}__{safe}.png"
+155:         debug_path = os.path.join(DEBUG_DIR, fname)
+156:         open(debug_path,"wb").write(img)
+157: 
+158:     return jsonify({"ok":True, "debug_path":debug_path, "path": debug_path})
+159: 
+160: # -------- Lookup user by name (for auto-fill) --------
+161: @app.route("/api/user_by_name/<path:full_name>")
+162: def api_user_by_name(full_name):
+163:     name_query = (full_name or "").strip()
+164:     if not name_query:
+165:         return jsonify({"ok": True, "user": None})
+166:     name_q_lower = name_query.lower()
+167: 
+168:     if not os.path.exists(USERS_CSV_PATH):
+169:         return jsonify({"ok": True, "user": None})
+170: 
+171:     exact_match = None
+172:     contains_match = None
+173:     with open(USERS_CSV_PATH, "r", encoding="utf-8") as f:
+174:         r = csv.reader(f)
+175:         # skip header if present
+176:         header = next(r, None)
+177:         for row in r:
+178:             if not row or len(row) < 2:
+179:                 continue
+180:             uid, full_name_row = row[0], row[1]
+181:             fn_lower = (full_name_row or "").lower()
+182:             if fn_lower == name_q_lower and not exact_match:
+183:                 exact_match = {"user_id": uid, "full_name": full_name_row}
+184:             if name_q_lower in fn_lower and not contains_match:
+185:                 contains_match = {"user_id": uid, "full_name": full_name_row}
+186: 
+187:     user = exact_match or contains_match
+188:     return jsonify({"ok": True, "user": user})
+189: 
+190: # -------- List users for autocomplete --------
+191: @app.route("/api/users")
+192: def api_users():
+193:     users=[]
+194:     with open(USERS_CSV_PATH, "r", encoding="utf-8") as f:
+195:         r=csv.reader(f); next(r)
+196:         for u in r:
+197:             users.append({"user_id":u[0],"full_name":u[1]})
+198:     return jsonify({"ok":True,"users":users})
+199: 
+200: # -------- Main --------
+201: if __name__ == "__main__":
+202:     app.run(host="0.0.0.0", port=5000, debug=True)

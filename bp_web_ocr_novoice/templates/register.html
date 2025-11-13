@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ลงทะเบียนผู้ใช้</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <style>
+    .form-container {
+      max-width: 500px;
+      margin: 2rem auto;
+      padding: 2rem;
+      background: #f9f9f9;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    .form-group {
+      margin-bottom: 1rem;
+    }
+    .form-group label {
+      display: block;
+      margin-bottom: 0.5rem;
+      font-weight: bold;
+    }
+    .form-group input {
+      width: 100%;
+      padding: 0.75rem;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      box-sizing: border-box;
+    }
+    .btn-register {
+      background-color: #28a745;
+      color: white;
+      padding: 0.75rem 1.5rem;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 1rem;
+      width: 100%;
+    }
+    .btn-register:hover {
+      background-color: #218838;
+    }
+    .error-message {
+      color: #dc3545;
+      margin-top: 0.5rem;
+    }
+    .success-message {
+      color: #28a745;
+      margin-top: 0.5rem;
+    }
+    .user-id-display {
+      background-color: #e9ecef;
+      padding: 1rem;
+      border-radius: 4px;
+      margin-top: 1rem;
+      text-align: center;
+      font-weight: bold;
+      font-size: 1.2rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-group">
+      <img src="/static/logosstc.png" alt="logo">
+      <div class="header-text">
+        <h1>ระบบอ่านค่าความดันโลหิต (Smart BP Reader)</h1>
+        <p class="develop-by">พัฒนาโดย วิทยาลัยเทคนิคสมุทรสงคราม</p>
+      </div>
+    </div>
+
+    <nav class="nav-bar">
+      <a href="{{ url_for('index') }}">หน้าแรก</a>
+      <a href="{{ url_for('history') }}">ประวัติ/กราฟแนวโน้ม</a>
+      <a href="{{ url_for('guide') }}">เกณฑ์/คำอธิบาย</a>
+      <a href="{{ url_for('register') }}" class="active">ลงทะเบียน</a>
+    </nav>
+  </header>
+
+  <section class="form-container">
+    <h2>ลงทะเบียนผู้ใช้ใหม่</h2>
+    <form id="registerForm">
+      <div class="form-group">
+        <label for="full_name">ชื่อ-นามสกุล:</label>
+        <input type="text" id="full_name" name="full_name" required>
+      </div>
+      
+      <button type="submit" class="btn-register">ลงทะเบียน</button>
+    </form>
+    
+    <div id="message"></div>
+  </section>
+
+  <footer>
+    © 2025 วิทยาลัยเทคนิคสมุทรสงคราม
+  </footer>
+
+  <script>
+    document.getElementById('registerForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      
+      const full_name = document.getElementById('full_name').value;
+      
+      const data = {
+        full_name: full_name
+      };
+      
+      fetch('/api/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(data)
+      })
+      .then(response => response.json())
+      .then(result => {
+        const messageDiv = document.getElementById('message');
+        if (result.ok) {
+          messageDiv.innerHTML = '<div class="success-message">' + result.message + '</div>';
+          if (result.user_id) {
+            messageDiv.innerHTML += '<div class="user-id-display">เลข ID ของคุณคือ: ' + result.user_id + '</div>';
+          }
+          document.getElementById('registerForm').reset();
+        } else {
+          messageDiv.innerHTML = '<div class="error-message">' + result.error + '</div>';
+        }
+      })
+      .catch(error => {
+        const messageDiv = document.getElementById('message');
+        messageDiv.innerHTML = '<div class="error-message">เกิดข้อผิดพลาดในการเชื่อมต่อ</div>';
+      });
+    });
+  </script>
+</body>
+</html>
